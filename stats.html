@@ -73,6 +73,15 @@ form.key input { font: inherit; color: var(--ink); background: transparent; bord
 .visit .head span + span::before { content: ' · '; }
 .visit .more { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .bars.long { gap: 1px; }
+.bars.pick div { cursor: pointer; }
+.bars div.sel { background: var(--ink); }
+.daily tr.pick { cursor: pointer; }
+.daily tr.pick:hover td { background: #efefec; }
+.daily tr.sel td { background: #e9e9e5; color: var(--ink); }
+.dayhead { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin-top: 22px; font-size: 14px; color: var(--muted); }
+.dayhead b { font-weight: 400; color: var(--ink); font-size: 16px; }
+.dayhead button:disabled { color: #c4c4be; text-decoration: none; cursor: default; }
+.visit .local { color: var(--ink); }
 @media (max-width: 720px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
@@ -95,12 +104,17 @@ function ask(msg) {
   out.innerHTML = `<form class="key" id="kf"><input type="password" placeholder="Password" autocomplete="current-password" autofocus><button>Open</button><span id="err">${esc(msg || '')}</span></form>`;
   $('#kf').addEventListener('submit', e => { e.preventDefault(); key = e.target.querySelector('input').value.trim(); try { sessionStorage.setItem('af-stats-key', key); ls('af-stats-key', key); } catch (x) { } load(); });
 }
-async function load() {
+async function load(toDay) {
   if (!key) return ask();
-  out.innerHTML = '<p class="sub" style="margin-top:40px">Loading…</p>';
-  let r, d; try { r = await fetch('/api/stats' + (range ? '?range=' + range : ''), { cache: 'no-store', headers: { Authorization: 'Bearer ' + key } }); d = await r.json(); } catch (e) { return ask('Could not reach the site’s server.'); }
+  if (!toDay || !out.querySelector('.kpis')) out.innerHTML = '<p class="sub" style="margin-top:40px">Loading…</p>';
+  else out.style.opacity = '.45';
+  const qs = dayPick ? '?day=' + dayPick : range ? '?range=' + range : '';
+  let r, d; try { r = await fetch('/api/stats' + qs, { cache: 'no-store', headers: { Authorization: 'Bearer ' + key } }); d = await r.json(); } catch (e) { return ask('Could not reach the site’s server.'); }
   if (r.status === 401) { try { sessionStorage.removeItem('af-stats-key'); } catch (e) { } ls('af-stats-key', null); key = ''; return ask(d.error === 'no password set yet' ? 'No password has been set in Cloudflare yet.' : 'That password didn’t work.'); }
+  out.style.opacity = '';
+  if (dayPick && d.day !== dayPick) { dayPick = null; history.replaceState(null, '', location.pathname + location.search); }   // the server needs the latest update
   show(d);
+  if (toDay) { const t = $(dayPick ? '#dayview' : '#range'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 const table = (cols, rows, empty = 'Nothing yet.') => !rows.length ? `<p class="empty">${empty}</p>` :
   `<table><tr>${cols.map(c => `<th class="${c.n ? 'n' : ''} ${c.s ? 'hide-s' : ''}">${c.h}</th>`).join('')}</tr>${rows.map(r => `<tr>${cols.map(c => `<td class="${c.n ? 'n' : ''} ${c.s ? 'hide-s' : ''}">${c.f(r)}</td>`).join('')}</tr>`).join('')}</table>`;
@@ -120,6 +134,22 @@ const GEO = { 'US|Arizona|Phoenix': [33.45, -112.07], 'US|New York|New York City
 // networks that belong to robots and data centres rather than people
 const ROBOT = /crawler|ahrefs|semrush|google llc|amazon|microsoft|facebook|meta platforms|digitalocean|ovh|hetzner|linode|akamai|cloudflare|oracle|alibaba|tencent|censys|bytedance/i;
 let range = +(ls('af-stats-range') || 0), map = null, showAllDays = false;
+// a single day picked from the chart or the day-by-day table (kept in the address, e.g. /stats#day=2026-11-26, so Back works)
+const hashDay = () => (/^#day=(\d{4}-\d\d-\d\d)$/.exec(location.hash) || [])[1] || null;
+let dayPick = hashDay();
+function pickDay(k) {
+  if (k === dayPick) return;
+  dayPick = k;
+  history.pushState(null, '', k ? '#day=' + k : location.pathname + location.search);
+  load(true);
+}
+window.addEventListener('popstate', () => { const k = hashDay(); if (k !== dayPick) { dayPick = k; load(true); } });
+const shiftDay = (k, n) => new Date(Date.parse(k + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+// the visitor's own clock, when their browser's time zone is known and differs from this browser's
+const myTz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return 'America/New_York'; } })();
+const theirTime = (iso, tz) => { if (!tz || tz === myTz) return ''; try { const o = { hour: 'numeric', minute: '2-digit' }, d = new Date(iso);
+  const t = d.toLocaleTimeString('en-US', { ...o, timeZone: tz }), wd = d.toLocaleDateString('en-US', { weekday: 'short', timeZone: tz });
+  return wd !== d.toLocaleDateString('en-US', { weekday: 'short', timeZone: myTz }) ? `${wd} ${t} their time` : `${t} their time`; } catch (e) { return ''; } };
 const RANGES = [[1, 'Today'], [7, '7 days'], [30, '30 days'], [90, '90 days'], [0, 'All time']];
 
 // world outlines (Natural Earth via world-atlas), drawn by the page itself: no map service or key needed
@@ -139,18 +169,18 @@ async function world() {
 }
 async function drawMap(d) {
   const el = $('#map'); if (!el) return;
-  if (map) { map.remove(); map = null; }
+  if (map) { try { map.stop(); map.remove(); } catch (e) { } map = null; }
   if (!window.L || !window.topojson) { el.innerHTML = '<p class="empty" style="padding:16px">The map could not load.</p>'; return; }
-  map = L.map(el, { scrollWheelZoom: false, worldCopyJump: false, minZoom: 0, maxZoom: 8, zoomSnap: 0.25, attributionControl: true }).setView([30, -20], 1.5);
+  const mine = map = L.map(el, { scrollWheelZoom: false, worldCopyJump: false, minZoom: 0, maxZoom: 8, zoomSnap: 0.25, attributionControl: true }).setView([30, -20], 1.5);
   map.attributionControl.setPrefix(false).addAttribution('Outlines: Natural Earth');
   const byC = Object.fromEntries(d.countries.map(c => [c.country, c])), cmax = Math.max(1, ...d.countries.map(c => c.visitors));
   const shade = n => !n ? '#e4e4e0' : ['#d3d3ce', '#c2c2bc', '#adada6', '#97978f', '#83837b'][Math.min(4, Math.floor(5 * Math.log(1 + n) / Math.log(1 + cmax + 1e-9)))];
   try {
     const w = await world();
-    if (!map) return;
+    if (map !== mine) return;   // the page was redrawn (another day or range picked) while the outlines loaded
     L.geoJSON(w, { style: f => ({ color: '#f8f8f7', weight: 0.7, fillColor: shade(byC[f.properties.cc]?.visitors), fillOpacity: 1 }),
       onEachFeature: (f, layer) => { const c = byC[f.properties.cc]; layer.bindTooltip(`${esc(cname(f.properties.cc) || f.properties.name)}${c ? ` · ${c.visitors} visitor${c.visitors === 1 ? '' : 's'}` : ''}`, { sticky: true }); } }).addTo(map);
-  } catch (e) { $('#mapnote').textContent = 'The country outlines could not load.'; }
+  } catch (e) { if (map !== mine) return; $('#mapnote').textContent = 'The country outlines could not load.'; }
   const pts = d.places.map(p => { const g = p.lat != null && p.lon != null ? [p.lat, p.lon] : GEO[[p.country, p.region, p.city].join('|')]; return g ? { ...p, g } : null; }).filter(Boolean);
   const max = Math.max(1, ...pts.map(p => p.visitors));
   pts.sort((a, b) => b.visitors - a.visitors).forEach(p => {
@@ -164,7 +194,7 @@ async function drawMap(d) {
       <p class="sub">Last ${esc(when(p.last))}${p.first !== p.last ? ` · first ${esc(when(p.first))}` : ''}</p>
       ${p.orgs ? `<p class="sub">${esc(p.orgs.split(',').slice(0, 4).join(' · '))}${robot ? ' (data centre, probably a robot)' : ''}</p>` : ''}`);
   });
-  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts.map(p => p.g)).pad(0.12), { maxZoom: 5 }); else if (pts.length) map.setView(pts[0].g, 4); else map.setView([30, -20], 1.5);
+  if (pts.length > 1) map.fitBounds(L.latLngBounds(pts.map(p => p.g)).pad(0.12), { maxZoom: 5, animate: false }); else if (pts.length) map.setView(pts[0].g, 4, { animate: false }); else map.setView([30, -20], 1.5);
   const nc = d.countries.length, placed = pts.reduce((a, p) => a + p.visitors, 0), all = d.places.reduce((a, p) => a + p.visitors, 0);
   $('#mapnote').textContent = d.countries.length ? `${fmt(pts.length)} place${pts.length === 1 ? '' : 's'} in ${fmt(nc)} countr${nc === 1 ? 'y' : 'ies'}. Darker countries had more visitors; bigger dots mean more visitors from that town, the darkest had someone in the last day, and pale dots are data centres (usually robots). Click a dot for details, or zoom in with + and −.${all > placed ? ` ${all - placed} visitor${all - placed === 1 ? '' : 's'} from towns without a known position show only in their country's shade.` : ''}` : 'No places yet.';
 }
@@ -178,13 +208,14 @@ async function downloadCsv() {
 function show(d) {
   const counted = !ls('af-not-counted');
   const unread = d.messages.filter(m => m.unread).length;
-  const label = RANGES.find(r => r[0] === (d.range || 0))?.[1] || 'All time';
+  const label = dayPick ? (dayPick === (d.today || nyDay(new Date())) ? 'Today' : dayName(dayPick)) : RANGES.find(r => r[0] === (d.range || 0))?.[1] || 'All time';
+  const rg = dayPick ? range : (d.range || 0);
   const today = d.today || nyDay(new Date());
   // day-by-day, every day from the first visit to today (days with no visitors included), newest first
   const byDay = Object.fromEntries((d.days || []).map(x => [x.day, x])), allDays = [];
   const start = d.first || today;
   for (let t = Date.parse(today + 'T12:00:00Z'); ; t -= 864e5) { const k = new Date(t).toISOString().slice(0, 10); allDays.push(byDay[k] || { day: k, visitors: 0, visits: 0, views: 0, opens: 0, newv: 0, secs: 0, countries: 0 }); if (k <= start || allDays.length > 3700) break; }
-  const span = Math.min(allDays.length, 3700), chartN = Math.max(30, d.range === 90 ? 90 : !d.range ? Math.min(span, 365) : 30);
+  const span = Math.min(allDays.length, 3700), chartN = Math.max(30, rg === 90 ? 90 : !rg ? Math.min(span, 365) : 30);
   const chart = []; for (let i = chartN - 1; i >= 0; i--) { const t = new Date(Date.parse(today + 'T12:00:00Z') - i * 864e5).toISOString().slice(0, 10); chart.push(byDay[t] || { day: t, visitors: 0, opens: 0, newv: 0 }); }
   const dmax = Math.max(1, ...chart.map(x => x.visitors));
   const wmax = Math.max(1, ...d.works.map(w => w.visitors));
@@ -205,14 +236,23 @@ function show(d) {
     else if (e.ev === 'contact') v.steps.push('sent a message'); });
   visits.reverse();
   const small = (title, rows, col, name = x => esc(x[col])) => `<div><h2>${title}</h2>${table([{ h: '', f: name }, { h: 'Visitors', n: 1, f: x => fmt(x.visitors) }], rows || [], 'Nothing yet. Counted from the November 2026 update on.')}</div>`;
-  const dayRows = showAllDays ? allDays : allDays.slice(0, 14);
+  const dayRows = showAllDays || (dayPick && allDays.findIndex(x => x.day === dayPick) >= 14) ? allDays : allDays.slice(0, 14);
+  const visitList = visits.length ? visits.map(v => { const f = v.first; return `<div class="visit"><div class="head">${[when(f.created) + (theirTime(f.created, f.tz) ? ` <span class="local">(${esc(theirTime(f.created, f.tz))})</span>` : ''), esc(placeName(f) || 'somewhere'), f.org ? esc(f.org) : '', esc(f.dev || ''), [f.browser, f.os].filter(Boolean).map(esc).join(' on '), 'from ' + esc(f.ref || f.src || 'direct')].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>
+    <div class="more">${[f.since && f.since < nyDay(new Date(f.created)) ? 'first came ' + dayName(f.since) : 'first visit', v.ms ? secs(v.ms / 1000) + ' on the site' : '', f.lang ? lname(f.lang) || f.lang : '', f.scr ? 'screen ' + f.scr.replace('x', ' × ') : '', f.camp ? 'campaign ' + f.camp : ''].filter(Boolean).map(esc).join(' · ')}</div>
+    <ol>${v.steps.map(s => `<li>${s}</li>`).join('')}</ol></div>`; }).join('') : `<p class="empty">${dayPick ? 'No visits that day.' : 'No visits yet.'}</p>`;
+  const pv = new Set(visits.map(v => v.first.pid)).size;
+  const dayView = !dayPick ? '' : `<div id="dayview"><h2>Visitors on ${esc(label === 'Today' ? 'today, ' + dayName(dayPick) : label)}</h2>
+    <p class="sub" style="font-size:13px">${fmt(pv)} visitor${pv === 1 ? '' : 's'} in ${fmt(visits.length)} visit${visits.length === 1 ? '' : 's'}, oldest at the bottom. Times are your own clock${visits.some(v => theirTime(v.first.created, v.first.tz)) ? ', with the visitor’s own time where their browser said' : ''}. Everything else on this page (numbers, map, lists) is for this day too.</p>
+    ${visitList}</div>`;
 
   out.innerHTML = `
   <div class="row" style="margin-top:14px">
     <span>${counted ? 'This browser is counted.' : 'This browser is not counted.'} <button id="nc">${counted ? 'Don’t count this browser' : 'Count it again'}</button></span>
     <button id="rl">Refresh</button>
   </div>
-  <div class="range" id="range">${RANGES.map(([n, t]) => `<button data-r="${n}" class="${n === (d.range || 0) ? 'on' : ''}">${t}</button>`).join('')}</div>
+  <div class="range" id="range">${RANGES.map(([n, t]) => `<button data-r="${n}" class="${!dayPick && n === (d.range || 0) ? 'on' : ''}">${t}</button>`).join('')}</div>
+  ${dayPick ? `<div class="dayhead"><b>${esc(label === 'Today' ? 'Today, ' + dayName(dayPick) : label)}</b>
+    <button id="dprev" ${dayPick <= start ? 'disabled' : ''}>‹ Day before</button><button id="dnext" ${dayPick >= today ? 'disabled' : ''}>Day after ›</button><button id="dclr">Back to ${esc((RANGES.find(r => r[0] === range)?.[1] || 'All time').toLowerCase())}</button></div>` : ''}
   <div class="kpis">
     <div class="kpi"><b>${fmt(d.visitors)}</b><span>visitors · ${label.toLowerCase()}</span></div>
     <div class="kpi"><b>${fmt(d.newv)}</b><span>new visitors</span></div>
@@ -221,6 +261,7 @@ function show(d) {
     <div class="kpi"><b>${secs((d.ms || 0) / 1000 / Math.max(d.visits, 1))}</b><span>average visit</span></div>
     <div class="kpi"><b>${fmt(d.messages.length)}</b><span>messages${unread ? ` · ${unread} new` : ''}</span></div>
   </div>
+  ${dayView}
 
   <h2>Messages</h2>
   ${d.messages.length ? d.messages.map(m => `<div class="msg ${m.unread ? 'unread' : ''}" data-id="${m.id}">
@@ -234,14 +275,14 @@ function show(d) {
   <p class="note" id="mapnote"></p>
 
   <h2>Visitors each day, last ${chartN} days</h2>
-  <div class="bars ${chartN > 45 ? 'long' : ''}">${chart.map(x => `<div style="height:${Math.round(100 * x.visitors / dmax)}%" title="${dayName(x.day)}: ${x.visitors} visitor${x.visitors === 1 ? '' : 's'}${x.newv ? ` (${x.newv} new)` : ''}, ${x.opens || 0} work${x.opens === 1 ? '' : 's'} opened"></div>`).join('')}</div>
+  <div class="bars pick ${chartN > 45 ? 'long' : ''}" id="dbars">${chart.map(x => `<div data-day="${x.day}" class="${x.day === dayPick ? 'sel' : ''}" style="height:${Math.round(100 * x.visitors / dmax)}%" title="${dayName(x.day)}: ${x.visitors} visitor${x.visitors === 1 ? '' : 's'}${x.newv ? ` (${x.newv} new)` : ''}, ${x.opens || 0} work${x.opens === 1 ? '' : 's'} opened · click to see them"></div>`).join('')}</div>
   <div class="axis"><span>${dayName(chart[0].day)}</span><span>today</span></div>
-  <p class="note">Today so far: ${fmt(byDay[today]?.visitors || 0)} visitor${(byDay[today]?.visitors || 0) === 1 ? '' : 's'} · average over the last 7 days: ${avg7.toFixed(1)} a day${best ? ` · busiest day: ${dayName(best.day)} with ${best.visitors}` : ''} · counting since ${dayName(start)}.</p>
+  <p class="note">Click a day to see who came that day. Today so far: ${fmt(byDay[today]?.visitors || 0)} visitor${(byDay[today]?.visitors || 0) === 1 ? '' : 's'} · average over the last 7 days: ${avg7.toFixed(1)} a day${best ? ` · busiest day: ${dayName(best.day)} with ${best.visitors}` : ''} · counting since ${dayName(start)}.</p>
 
   <h2>Every day</h2>
   <table class="daily">
     <tr><th>Day</th><th class="n">Visitors</th><th class="n">New</th><th class="n">Visits</th><th class="n hide-s">Page views</th><th class="n">Works opened</th><th class="n hide-s">Time on site</th><th class="n hide-s">Countries</th></tr>
-    ${dayRows.map(x => `<tr class="${x.day === today ? 'today' : ''} ${x.visitors ? '' : 'zero'}"><td>${x.day === today ? 'Today' : dayName(x.day)}</td><td class="n">${fmt(x.visitors)}</td><td class="n">${fmt(x.newv)}</td><td class="n">${fmt(x.visits)}</td><td class="n hide-s">${fmt(x.views)}</td><td class="n">${fmt(x.opens)}</td><td class="n hide-s">${x.secs ? secs(x.secs) : '–'}</td><td class="n hide-s">${fmt(x.countries)}</td></tr>`).join('')}
+    ${dayRows.map(x => `<tr data-day="${x.day}" class="pick ${x.day === today ? 'today' : ''} ${x.visitors ? '' : 'zero'} ${x.day === dayPick ? 'sel' : ''}" title="See who came this day"><td>${x.day === today ? 'Today' : dayName(x.day)}</td><td class="n">${fmt(x.visitors)}</td><td class="n">${fmt(x.newv)}</td><td class="n">${fmt(x.visits)}</td><td class="n hide-s">${fmt(x.views)}</td><td class="n">${fmt(x.opens)}</td><td class="n hide-s">${x.secs ? secs(x.secs) : '–'}</td><td class="n hide-s">${fmt(x.countries)}</td></tr>`).join('')}
   </table>
   <div class="row" style="margin-top:10px">${allDays.length > 14 ? `<button id="alld">${showAllDays ? 'Show the last 14 days' : `Show all ${fmt(allDays.length)} days`}</button>` : ''}<button id="csv">Download every day as a spreadsheet</button></div>
 
@@ -290,16 +331,19 @@ function show(d) {
     <div><h2>Day of the week</h2>${table([{ h: '', f: x => x.name }, { h: 'Visitors', n: 1, f: x => meter(x.visitors, wdmax) + fmt(x.visitors) }], wds)}</div>
   </div>
 
-  <h2>Latest visits</h2>
-  ${visits.length ? visits.map(v => { const f = v.first; return `<div class="visit"><div class="head">${[when(f.created), esc(placeName(f) || 'somewhere'), f.org ? esc(f.org) : '', esc(f.dev || ''), [f.browser, f.os].filter(Boolean).map(esc).join(' on '), 'from ' + esc(f.ref || f.src || 'direct')].filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>
-    <div class="more">${[f.since && f.since < f.created.slice(0, 10) ? 'first came ' + dayName(f.since) : 'first visit', v.ms ? secs(v.ms / 1000) + ' on the site' : '', f.lang ? lname(f.lang) || f.lang : '', f.scr ? 'screen ' + f.scr.replace('x', ' × ') : '', f.camp ? 'campaign ' + f.camp : ''].filter(Boolean).map(esc).join(' · ')}</div>
-    <ol>${v.steps.map(s => `<li>${s}</li>`).join('')}</ol></div>`; }).join('') : '<p class="empty">No visits yet.</p>'}
+  ${dayPick ? '' : `<h2>Latest visits</h2>${visitList}`}
   `;
   $('#nc').addEventListener('click', () => { ls('af-not-counted', counted ? '1' : null); show(d); });
   $('#rl').addEventListener('click', load);
   $('#csv').addEventListener('click', downloadCsv);
   const ad = $('#alld'); if (ad) ad.addEventListener('click', () => { showAllDays = !showAllDays; show(d); });
-  out.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => { range = +b.dataset.r; ls('af-stats-range', String(range)); load(); }));
+  out.querySelectorAll('#range button').forEach(b => b.addEventListener('click', () => { range = +b.dataset.r; ls('af-stats-range', String(range)); if (dayPick) { dayPick = null; history.pushState(null, '', location.pathname + location.search); } load(); }));
+  out.querySelectorAll('#dbars div[data-day], .daily tr[data-day]').forEach(el => el.addEventListener('click', () => pickDay(el.dataset.day)));
+  if (dayPick) {
+    $('#dprev').addEventListener('click', () => pickDay(shiftDay(dayPick, -1)));
+    $('#dnext').addEventListener('click', () => pickDay(shiftDay(dayPick, 1)));
+    $('#dclr').addEventListener('click', () => pickDay(null));
+  }
   out.querySelectorAll('.msg button').forEach(b => b.addEventListener('click', async () => {
     const id = +b.closest('.msg').dataset.id, action = b.dataset.a;
     if (action === 'delete' && !confirm('Delete this message?')) return;

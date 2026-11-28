@@ -3,7 +3,8 @@
 //   POST /api/hit      a page or work seen, how long, how close (from visits.js; anonymous)
 //   POST /api/contact  a message from the Bio page's contact form
 //   GET  /api/stats    the numbers and messages, for stats.html (needs the ADMIN_KEY password); ?range=1|7|30|90 limits
-//                      everything except the day-by-day history to the last N days (New York days), omitted = all time
+//                      everything except the day-by-day history to the last N days (New York days), omitted = all time;
+//                      ?day=YYYY-MM-DD limits it to that one New York day instead, with every visit of that day listed
 //   GET  /api/daily.csv every day's counts since the start, as a spreadsheet (same password)
 // Everything is kept in one Durable Object with its own small SQL database (no setup needed).
 // The password is a secret set once in Cloudflare: Workers & Pages → adam-fowler-site → Settings → Variables and Secrets → ADMIN_KEY.
@@ -94,6 +95,8 @@ export default {
       const no = auth(req, env);   // spaces around the password are ignored
       if (no) return json({ error: no }, 401);
       if (req.method === 'GET' && url.pathname === '/api/stats') {
+        const day = /^\d{4}-\d\d-\d\d$/.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : null;
+        if (day) return json({ ...(await store.stats(day, day)), range: 0, since: day, day, today: ny(new Date()).day });
         const n = [1, 7, 30, 90].includes(+url.searchParams.get('range')) ? +url.searchParams.get('range') : 0;
         const since = n ? ny(new Date(Date.now() - (n - 1) * 864e5)).day : '0000-00-00';
         return json({ ...(await store.stats(since)), range: n, since: n ? since : null, today: ny(new Date()).day });
@@ -159,12 +162,15 @@ export class Store extends DurableObject {
     return 'date,visitors,new visitors,visits,page views,works opened,people who opened a work,minutes on the site,countries,messages\n' +
       rows.map(r => [r.day, r.visitors, r.newv, r.visits, r.views || 0, r.opens || 0, r.openers, Math.round((r.secs || 0) / 6) / 10, r.countries, msgs[r.day] || 0].join(',')).join('\n') + '\n';
   }
-  stats(since = '0000-00-00') {
-    // V is the visits table limited to the chosen days; days itself always covers everything
-    const V = `(SELECT * FROM visits WHERE day >= '${/^\d{4}-\d\d-\d\d$/.test(since) ? since : '0000-00-00'}')`;
+  stats(since = '0000-00-00', until = null) {
+    // V is the visits table limited to the chosen days (since..until, both New York days); days itself always covers everything
+    const ok = s => /^\d{4}-\d\d-\d\d$/.test(s || '');
+    if (!ok(since)) since = '0000-00-00';
+    if (!ok(until)) until = null;
+    const V = `(SELECT * FROM visits WHERE day >= '${since}'${until ? ` AND day <= '${until}'` : ''})`;
     const q = this.q.bind(this);
     const [tot] = q(`SELECT COUNT(DISTINCT pid) AS visitors, COUNT(DISTINCT sid) AS visits, SUM(ev = 'view') AS views, SUM(ev = 'open') AS opens, SUM(CASE WHEN ev IN ('time','look') THEN v ELSE 0 END) AS ms FROM ${V}`);
-    const [nw] = q(`SELECT COUNT(*) AS newv FROM (SELECT pid, MIN(day) AS d FROM visits GROUP BY pid) WHERE d >= '${since}'`);
+    const [nw] = q(`SELECT COUNT(*) AS newv FROM (SELECT pid, MIN(day) AS d FROM visits GROUP BY pid) WHERE d >= '${since}'${until ? ` AND d <= '${until}'` : ''}`);
     const [first] = q('SELECT MIN(day) AS day FROM visits');
     const days = this.daily();
     const pages = q(`SELECT page, SUM(ev = 'view') AS views, COUNT(DISTINCT CASE WHEN ev = 'view' THEN pid END) AS visitors, ROUND(SUM(CASE WHEN ev = 'time' THEN v ELSE 0 END) / 1000.0 / MAX(SUM(ev = 'view'), 1)) AS secs FROM ${V} WHERE page IS NOT NULL GROUP BY page HAVING views > 0 ORDER BY visitors DESC`);
@@ -195,7 +201,7 @@ export class Store extends DurableObject {
     const weekdays = q(`SELECT wd, COUNT(DISTINCT pid) AS visitors, COUNT(DISTINCT sid) AS visits FROM ${V} WHERE wd IS NOT NULL GROUP BY wd ORDER BY wd`);
     const recent = q(`SELECT v.sid, v.pid, v.ev, v.page, v.work, v.label, v.k, v.v, v.z, v.src, v.dev, v.country, v.region, v.city, v.org, v.created,
       v.browser, v.os, v.lang, v.tz, v.scr, v.ref, v.camp, v.land, v.lat, v.lon, (SELECT MIN(day) FROM visits p WHERE p.pid = v.pid) AS since FROM visits v
-      JOIN (SELECT sid, MAX(id) AS last FROM ${V} GROUP BY sid ORDER BY last DESC LIMIT 60) s ON v.sid = s.sid ORDER BY v.id LIMIT 4000`);
+      JOIN (SELECT sid, MAX(id) AS last FROM ${V} GROUP BY sid ORDER BY last DESC LIMIT ${until ? 1000 : 60}) s ON v.sid = s.sid ORDER BY v.id LIMIT ${until ? 20000 : 4000}`);
     const messages = q('SELECT id, name, email, message, place, created, unread FROM messages ORDER BY id DESC LIMIT 200');
     return { ...tot, ...nw, first: first.day, days, pages, works, sources, devices, browsers, oses, langs, screens, refs, camps, lands, countries, places, orgs, outs, returning, hours, weekdays, recent, messages };
   }
