@@ -38,18 +38,16 @@ button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
 <div id="stage">
   <div id="track">
     <section class="slide" aria-label="Glazed vessel">
-      <h1>Glazed vessel</h1>
       <model-viewer class="globe" src="../zjyya7ddc08/model.glb" poster="../zjyya7ddc08/thumb.jpg" camera-controls interaction-prompt="none" shadow-intensity="0.8" exposure="1" touch-action="pan-y" camera-orbit="0deg 80deg auto" alt="3D model of a glazed ceramic vessel by Adam Fowler. Drag to turn it."></model-viewer>
     </section>
     <section class="slide" aria-label="Wire piece">
-      <h1>Wire piece</h1>
       <div id="v" class="globe" tabindex="0" role="img" aria-label="Wire piece by Adam Fowler. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="pbar"></div></div>
     </section>
   </div>
   <button class="side" id="prev" aria-label="Previous work">‹</button>
   <button class="side" id="next" aria-label="Next work">›</button>
 </div>
-<p id="hint">Drag to turn it</p>
+<p id="hint"></p>
 <nav id="bar" aria-label="Works"><button data-i="0">Glazed vessel</button><button data-i="1">Wire piece</button></nav>
 <script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
 <script>
@@ -57,7 +55,7 @@ button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
 const NAMES=['vessel','wire'],track=document.getElementById('track'),hint=document.getElementById('hint');
 const prev=document.getElementById('prev'),next=document.getElementById('next'),bar=document.getElementById('bar');
 let cur=0;
-const HINTS=['Drag to turn it, pinch or scroll to zoom','Drag to turn it'];
+const HINTS=['',''];
 function go(i,push){
   cur=Math.max(0,Math.min(1,i));track.style.transform='translateX('+(-50*cur)+'%)';
   prev.disabled=cur===0;next.disabled=cur===1;
@@ -80,7 +78,7 @@ const BASE='../9q9z9hjhx8u/',N=360,v=document.getElementById('v'),im=document.ge
 let F=null,done=0,pos=0,drag=null;
 function showHint(){hint.textContent=cur===1&&F&&done<N?'Loading photos…':HINTS[cur]}
 function wireLoad(){if(F)return;F=new Array(N);
-  fetch(BASE+'packs/w10/index.json').then(r=>r.json()).then(idx=>{let k=0;const one=async()=>{while(k<idx.length){const P=idx[k++];let b=null;
+  fetch(BASE+'packs/w11/index.json').then(r=>r.json()).then(idx=>{let k=0;const one=async()=>{while(k<idx.length){const P=idx[k++];let b=null;
     try{const r=await fetch(BASE+P.f);if(r.ok)b=await r.arrayBuffer()}catch(e){}
     for(const [i,o,n] of P.e){F[i]=b?URL.createObjectURL(new Blob([new Uint8Array(b,o,n)],{type:'image/jpeg'})):null;done++}
     pbar.style.width=(done<N?done/N*100:0)+'%';showHint();draw()}};one();one();one()})
