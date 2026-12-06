@@ -12,8 +12,7 @@
 html,body{margin:0;height:100%;background:#ebebeb;color:#2a2a28;font:300 15px/1.4 "Jost","Futura","Century Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body{display:flex;flex-direction:column}
 h1{margin:0;padding:20px 16px 0;font-weight:300;font-size:18px;color:#2a2a28;text-align:center;letter-spacing:.01em}
-#v{position:relative;flex:1;min-height:0;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
-#v:active{cursor:grabbing}
+#v{position:relative;flex:1;min-height:0;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
 #v img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #bar{position:absolute;left:0;bottom:0;height:2px;background:#999;width:0;transition:width .2s}
 footer{padding:0 16px 16px;text-align:center;font-size:13px;color:#777;display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -21,7 +20,7 @@ button{font:inherit;font-size:13px;color:#555;background:transparent;border:1px 
 button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
 </style></head><body>
 <h1>Wire piece</h1>
-<div id="v" tabindex="0" role="img" aria-label="Wire piece, turning. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="bar"></div></div>
+<div id="v" class="globe" tabindex="0" role="img" aria-label="Wire piece. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="bar"></div></div>
 <footer><span id="hint">Loading photos…</span><button id="sh" hidden aria-pressed="true">Shadow: on</button></footer>
 <script>
 const N=360,SETS={on:'packs/w8',off:''},cache={};
@@ -43,6 +42,6 @@ const up=()=>{drag=null;idle=performance.now()+2500};v.addEventListener('pointer
 v.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pos+=(e.key==='ArrowRight'?1:-1)*N/72;idle=performance.now()+2500;draw()}});
 if(SETS.off){sh.hidden=false;sh.onclick=()=>{set=set==='on'?'off':'on';sh.textContent='Shadow: '+set;sh.setAttribute('aria-pressed',set==='on');load(set);prog()}}
 load('on');requestAnimationFrame(tick);
-</script><script src="/visits.js"></script>
+</script><script src="/v/globe-cursor.js"></script><script src="/visits.js"></script>
 <script>window.afTrack && window.afTrack('view', 'wire piece (private link)');</script>
 </body></html>
