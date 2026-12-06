@@ -19,8 +19,6 @@ body{display:flex;flex-direction:column}
 .slide{position:relative;width:50%;height:100%;display:flex;flex-direction:column}
 h1{margin:0;padding:20px 64px 0;font-weight:300;font-size:18px;text-align:center;letter-spacing:.02em}
 model-viewer{flex:1;min-height:0;width:100%;background:#ebebeb;--poster-color:#ebebeb;--progress-bar-color:#999}
-.view{cursor:grab}
-.view:active{cursor:grabbing}
 #v{position:relative;flex:1;min-height:0;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
 #v img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #pbar{position:absolute;left:0;bottom:0;height:2px;background:#999;width:0;transition:width .2s}
@@ -41,11 +39,11 @@ button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
   <div id="track">
     <section class="slide" aria-label="Glazed vessel">
       <h1>Glazed vessel</h1>
-      <model-viewer class="view" src="../zjyya7ddc08/model.glb" poster="../zjyya7ddc08/thumb.jpg" camera-controls interaction-prompt="none" shadow-intensity="0.8" exposure="1" touch-action="pan-y" camera-orbit="0deg 80deg auto" alt="3D model of a glazed ceramic vessel by Adam Fowler. Drag to turn it."></model-viewer>
+      <model-viewer class="globe" src="../zjyya7ddc08/model.glb" poster="../zjyya7ddc08/thumb.jpg" camera-controls interaction-prompt="none" shadow-intensity="0.8" exposure="1" touch-action="pan-y" camera-orbit="0deg 80deg auto" alt="3D model of a glazed ceramic vessel by Adam Fowler. Drag to turn it."></model-viewer>
     </section>
     <section class="slide" aria-label="Wire piece">
       <h1>Wire piece</h1>
-      <div id="v" class="view" tabindex="0" role="img" aria-label="Wire piece by Adam Fowler. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="pbar"></div></div>
+      <div id="v" class="globe" tabindex="0" role="img" aria-label="Wire piece by Adam Fowler. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="pbar"></div></div>
     </section>
   </div>
   <button class="side" id="prev" aria-label="Previous work">‹</button>
@@ -99,6 +97,7 @@ go(location.hash==='#wire'?1:0,false);
 setTimeout(wireLoad,4000);
 }
 </script>
+<script src="/v/globe-cursor.js"></script>
 <script src="/visits.js"></script>
 <script>window.afTrack && window.afTrack('view', 'two works (private link)');</script>
 </body>
