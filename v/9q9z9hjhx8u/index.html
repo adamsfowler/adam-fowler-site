@@ -39,7 +39,7 @@ function tick(t){last=t;draw();requestAnimationFrame(tick)}   // stays still; tu
 v.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};v.setPointerCapture(e.pointerId)});
 v.addEventListener('pointermove',e=>{if(drag){pos=drag.p+(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
 const up=()=>{if(drag){pos=Math.round(pos);draw()}drag=null;idle=performance.now()+2500};v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
-v.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pos+=(e.key==='ArrowRight'?-1:1)*N/72;idle=performance.now()+2500;draw()}});
+v.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pos+=(e.key==='ArrowRight'?1:-1)*N/72;idle=performance.now()+2500;draw()}});
 if(SETS.off){sh.hidden=false;sh.onclick=()=>{set=set==='on'?'off':'on';sh.textContent='Shadow: '+set;sh.setAttribute('aria-pressed',set==='on');load(set);prog()}}
 load('on');requestAnimationFrame(tick);
 </script><script src="/v/globe-cursor.js"></script><script src="/visits.js"></script>
