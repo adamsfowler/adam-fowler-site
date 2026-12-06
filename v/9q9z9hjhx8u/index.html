@@ -24,7 +24,7 @@ button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
 <div id="v" tabindex="0" role="img" aria-label="Wire piece, turning. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="bar"></div></div>
 <footer><span id="hint">Loading photos…</span><button id="sh" hidden aria-pressed="true">Shadow: on</button></footer>
 <script>
-const N=360,SETS={on:'packs/w7',off:''},cache={};
+const N=360,SETS={on:'packs/w8',off:''},cache={};
 const im2=document.getElementById('im2'),SECS=30;const v=document.getElementById('v'),im=document.getElementById('im'),bar=document.getElementById('bar'),hint=document.getElementById('hint'),sh=document.getElementById('sh');
 let set='on',pos=0,drag=null,idle=0,last=0;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function load(s){if(cache[s])return;const C=cache[s]={f:new Array(N),done:0};
