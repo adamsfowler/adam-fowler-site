@@ -89,9 +89,9 @@ function pick(i){for(let d=0;d<N;d++){const a=F[(i+d)%N]||F[(i-d+N)%N];if(a)retu
 function draw(){if(!F)return;const fl=Math.floor(pos),fr=pos-fl,i=((fl%N)+N)%N;
   const a=pick(i),b=pick((i+1)%N);if(a&&im.src!==a)im.src=a;if(b&&im2.src!==b)im2.src=b;im2.style.opacity=b&&b!==a?fr.toFixed(3):0}
 v.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};v.setPointerCapture(e.pointerId)});
-v.addEventListener('pointermove',e=>{if(drag){pos=drag.p-(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
-const up=()=>{drag=null};v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
-v.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();pos+=(e.key==='ArrowRight'?1:-1)*N/72;draw()}});
+v.addEventListener('pointermove',e=>{if(drag){pos=drag.p+(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
+const up=()=>{if(drag){pos=Math.round(pos);draw()}drag=null};v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
+v.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();pos+=(e.key==='ArrowRight'?-1:1)*N/72;draw()}});
 
 go(location.hash==='#wire'?1:0,false);
 setTimeout(wireLoad,4000);
