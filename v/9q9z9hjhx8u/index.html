@@ -36,7 +36,7 @@ function prog(){const C=cache[set];bar.style.width=(C.done<N?C.done/N*100:0)+'%'
 function pick(F,i){for(let d=0;d<N;d++){const a=F[(i+d)%N]||F[(i-d+N)%N];if(a)return a}return null}
 function draw(){const F=cache[set]?.f;if(!F)return;const fl=Math.floor(pos),fr=pos-fl,i=((fl%N)+N)%N;   // dissolve between neighbouring frames: no stepping
   const a=pick(F,i),b=pick(F,(i+1)%N);if(a&&im.src!==a)im.src=a;if(b&&im2.src!==b)im2.src=b;im2.style.opacity=b&&b!==a?fr.toFixed(3):0}
-function tick(t){if(last&&!drag&&t>idle&&!still)pos+=(t-last)/1000*N/SECS;last=t;draw();requestAnimationFrame(tick)}
+function tick(t){last=t;draw();requestAnimationFrame(tick)}   // stays still; turns only when dragged
 v.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};v.setPointerCapture(e.pointerId)});
 v.addEventListener('pointermove',e=>{if(drag){pos=drag.p-(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
 const up=()=>{drag=null;idle=performance.now()+2500};v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);
