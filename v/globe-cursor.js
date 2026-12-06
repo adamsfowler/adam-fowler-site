@@ -1,7 +1,7 @@
 /* Adam Fowler – the globe cursor for the turning works (chosen Dec 6 2026): a pale globe that shrinks and turns grey while held.
    Put class "globe" on anything that turns when dragged; model-viewer elements get it inside their own shadow too. */
 (function () {
-  var UP = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2244%22%20height%3D%2244%22%20viewBox%3D%220%200%2044%2044%22%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2222%22%20r%3D%2214%22%20fill%3D%22%23fff%22%20fill-opacity%3D%220.45%22%20stroke%3D%22%231d1d1b%22%20stroke-width%3D%221.2%22/%3E%3Cpath%20d%3D%22M8%2022%20Q22%2029%2036%2022%22%20fill%3D%22none%22%20stroke%3D%22%231d1d1b%22%20stroke-width%3D%221.2%22/%3E%3C/svg%3E") 22 22, grab', DOWN = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2244%22%20height%3D%2244%22%20viewBox%3D%220%200%2044%2044%22%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2222%22%20r%3D%2211%22%20fill%3D%22%238a8a86%22%20fill-opacity%3D%220.55%22%20stroke%3D%22%231d1d1b%22%20stroke-width%3D%221.2%22/%3E%3Cpath%20d%3D%22M11%2022%20Q22%2027.5%2033%2022%22%20fill%3D%22none%22%20stroke%3D%22%231d1d1b%22%20stroke-width%3D%221.2%22/%3E%3C/svg%3E") 22 22, grabbing';
+  var UP = "grab", DOWN = "grabbing";   // Adam (Dec 6): keep the standard hand for now. The globe was: pale globe that shrinks and turns grey (see git history)
   var css = '.globe{cursor:' + UP + '}.globe.held,.globe:active{cursor:' + DOWN + '}';
   var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   function hold(el) {
