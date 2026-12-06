@@ -80,14 +80,14 @@ const BASE='../9q9z9hjhx8u/',N=360,v=document.getElementById('v'),im=document.ge
 let F=null,done=0,pos=0,drag=null;
 function showHint(){hint.textContent=cur===1&&F&&done<N?'Loading photos…':HINTS[cur]}
 function wireLoad(){if(F)return;F=new Array(N);
-  fetch(BASE+'packs/w8/index.json').then(r=>r.json()).then(idx=>{let k=0;const one=async()=>{while(k<idx.length){const P=idx[k++];let b=null;
+  fetch(BASE+'packs/w10/index.json').then(r=>r.json()).then(idx=>{let k=0;const one=async()=>{while(k<idx.length){const P=idx[k++];let b=null;
     try{const r=await fetch(BASE+P.f);if(r.ok)b=await r.arrayBuffer()}catch(e){}
     for(const [i,o,n] of P.e){F[i]=b?URL.createObjectURL(new Blob([new Uint8Array(b,o,n)],{type:'image/jpeg'})):null;done++}
     pbar.style.width=(done<N?done/N*100:0)+'%';showHint();draw()}};one();one();one()})
   .catch(()=>{hint.textContent='The photos could not be loaded.'})}
 function pick(i){for(let d=0;d<N;d++){const a=F[(i+d)%N]||F[(i-d+N)%N];if(a)return a}return null}
-function draw(){if(!F)return;const fl=Math.floor(pos),fr=pos-fl,i=((fl%N)+N)%N;
-  const a=pick(i),b=pick((i+1)%N);if(a&&im.src!==a)im.src=a;if(b&&im2.src!==b)im2.src=b;im2.style.opacity=b&&b!==a?fr.toFixed(3):0}
+function draw(){if(!F)return;const i=((Math.round(pos)%N)+N)%N;   // whole frames only: never two photos at once
+  const a=pick(i);if(a&&im.src!==a)im.src=a;im2.style.opacity=0}
 v.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};v.setPointerCapture(e.pointerId)});
 v.addEventListener('pointermove',e=>{if(drag){pos=drag.p+(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
 const up=()=>{if(drag){pos=Math.round(pos);draw()}drag=null};v.addEventListener('pointerup',up);v.addEventListener('pointercancel',up);

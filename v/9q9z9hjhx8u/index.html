@@ -23,7 +23,7 @@ button:focus-visible,#v:focus-visible{outline:2px solid #888;outline-offset:2px}
 <div id="v" class="globe" tabindex="0" role="img" aria-label="Wire piece. Drag or use the arrow keys to turn it."><img id="im" alt=""><img id="im2" alt="" style="opacity:0"><div id="bar"></div></div>
 <footer><span id="hint">Loading photos…</span><button id="sh" hidden aria-pressed="true">Shadow: on</button></footer>
 <script>
-const N=360,SETS={on:'packs/w8',off:''},cache={};
+const N=360,SETS={on:'packs/w10',off:''},cache={};
 const im2=document.getElementById('im2'),SECS=30;const v=document.getElementById('v'),im=document.getElementById('im'),bar=document.getElementById('bar'),hint=document.getElementById('hint'),sh=document.getElementById('sh');
 let set='on',pos=0,drag=null,idle=0,last=0;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function load(s){if(cache[s])return;const C=cache[s]={f:new Array(N),done:0};
@@ -33,8 +33,8 @@ function load(s){if(cache[s])return;const C=cache[s]={f:new Array(N),done:0};
   .catch(()=>{hint.textContent='The photos could not be loaded.'})}
 function prog(){const C=cache[set];bar.style.width=(C.done<N?C.done/N*100:0)+'%';if(C.done>=N)hint.textContent='Drag to turn it';draw()}
 function pick(F,i){for(let d=0;d<N;d++){const a=F[(i+d)%N]||F[(i-d+N)%N];if(a)return a}return null}
-function draw(){const F=cache[set]?.f;if(!F)return;const fl=Math.floor(pos),fr=pos-fl,i=((fl%N)+N)%N;   // dissolve between neighbouring frames: no stepping
-  const a=pick(F,i),b=pick(F,(i+1)%N);if(a&&im.src!==a)im.src=a;if(b&&im2.src!==b)im2.src=b;im2.style.opacity=b&&b!==a?fr.toFixed(3):0}
+function draw(){const F=cache[set]?.f;if(!F)return;const i=((Math.round(pos)%N)+N)%N;   // whole frames only: never two photos at once
+  const a=pick(F,i);if(a&&im.src!==a)im.src=a;im2.style.opacity=0}
 function tick(t){last=t;draw();requestAnimationFrame(tick)}   // stays still; turns only when dragged
 v.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};v.setPointerCapture(e.pointerId)});
 v.addEventListener('pointermove',e=>{if(drag){pos=drag.p+(e.clientX-drag.x)/v.clientWidth*N*0.9;draw()}});
